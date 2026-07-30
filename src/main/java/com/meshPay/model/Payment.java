@@ -1,4 +1,3 @@
-
 package com.meshPay.model;
 
 import jakarta.persistence.*;
@@ -7,7 +6,6 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -24,16 +22,18 @@ public class Payment {
     @Id
     private UUID id;
 
-    @Column(nullable = false)
-    private UUID senderAccountId;
+    // the three pieces needed to decrypt -- see EncryptedEnvelope for what each holds
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String encryptedAesKey;
 
     @Column(nullable = false)
-    private UUID receiverAccountId;
+    private String iv;
 
-    @Column(nullable = false)
-    private BigDecimal amount;
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String ciphertext;
 
-    // set on the sender's device at creation, used for staleness checks in Step 6
+    // set on the sender's device at creation, used for staleness checks in Step 6.
+    // kept in the clear since we need to check this before decrypting anything.
     @Column(nullable = false)
     private Instant createdAt;
 

@@ -1,0 +1,35 @@
+
+package com.meshPay.controller;
+
+import com.meshPay.dto.PaymentPayload;
+import com.meshPay.model.Payment;
+import com.meshPay.service.PaymentService;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/payments")
+public class PaymentController {
+
+    private final PaymentService paymentService;
+
+    public PaymentController(PaymentService paymentService) {
+        this.paymentService = paymentService;
+    }
+
+    @PostMapping
+    public Payment createPayment(@RequestParam UUID senderAccountId,
+                                 @RequestParam UUID receiverAccountId,
+                                 @RequestParam BigDecimal amount) throws Exception {
+        return paymentService.createEncryptedPayment(senderAccountId, receiverAccountId, amount);
+    }
+
+    @GetMapping("/{id}/decrypt")
+    public PaymentPayload decryptPayment(@PathVariable UUID id) throws Exception {
+        Payment payment = paymentService.getById(id);
+        return paymentService.decryptPayment(payment);
+    }
+
+}

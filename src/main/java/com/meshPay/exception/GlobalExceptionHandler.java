@@ -28,6 +28,10 @@ public class GlobalExceptionHandler {
                 .orElse("Validation failed");
         return buildErrorResponse(HttpStatus.BAD_REQUEST, message);
     }
+    @ExceptionHandler(PaymentNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentNotFound(PaymentNotFoundException ex) {
+        return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
 
     private ResponseEntity<Map<String, Object>> buildErrorResponse(HttpStatus status, String message) {
         Map<String, Object> body = new HashMap<>();
