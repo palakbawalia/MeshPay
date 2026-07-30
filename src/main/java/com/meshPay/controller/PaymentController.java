@@ -1,4 +1,3 @@
-
 package com.meshPay.controller;
 
 import com.meshPay.dto.PaymentPayload;
@@ -20,10 +19,11 @@ public class PaymentController {
     }
 
     @PostMapping
-    public Payment createPayment(@RequestParam UUID senderAccountId,
+    public Payment submitPayment(@RequestParam UUID paymentId,
+                                 @RequestParam UUID senderAccountId,
                                  @RequestParam UUID receiverAccountId,
                                  @RequestParam BigDecimal amount) throws Exception {
-        return paymentService.createEncryptedPayment(senderAccountId, receiverAccountId, amount);
+        return paymentService.submitPayment(paymentId, senderAccountId, receiverAccountId, amount);
     }
 
     @GetMapping("/{id}/decrypt")
@@ -31,5 +31,4 @@ public class PaymentController {
         Payment payment = paymentService.getById(id);
         return paymentService.decryptPayment(payment);
     }
-
 }
