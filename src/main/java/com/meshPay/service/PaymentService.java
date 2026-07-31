@@ -1,5 +1,6 @@
 package com.meshPay.service;
 
+import org.springframework.web.bind.annotation.RequestParam;
 import tools.jackson.databind.ObjectMapper;
 import com.meshPay.crypto.EncryptedEnvelope;
 import com.meshPay.crypto.HybridCryptoService;
@@ -22,25 +23,31 @@ public class PaymentService {
     private final ObjectMapper objectMapper;
     private final IdempotencyService idempotencyService;
     private final SettlementService settlementService;
+    private final StalenessValidator stalenessValidator;
 
     public PaymentService(PaymentRepository paymentRepository,
                           HybridCryptoService cryptoService,
                           ObjectMapper objectMapper,
                           IdempotencyService idempotencyService,
-                          SettlementService settlementService) {
+                          SettlementService settlementService,
+                          StalenessValidator stalenessValidator) {
         this.paymentRepository = paymentRepository;
         this.cryptoService = cryptoService;
         this.objectMapper = objectMapper;
         this.idempotencyService = idempotencyService;
         this.settlementService = settlementService;
+        this.stalenessValidator = stalenessValidator;
     }
 
-    // Simulates a bridge device uploading a payment to the backend.
-    // paymentId is supplied by the caller (the original sender device) so the
-    // SAME id travels with every resubmission -- that's what makes dedup possible.
-    public Payment submitPayment(UUID paymentId, UUID senderAccountId, UUID receiverAccountId, BigDecimal amount) throws Exception {
+    public Payment submitPayment(UUID paymentId, UUID senderAccountId, UUID receiverAccountId,
+                                 BigDecimal amount, Instant createdAt) throws Exception {
+
         if (idempotencyService.isDuplicate(paymentId)) {
-            return buildRejectedDuplicate(paymentId);
+            return buildRejectedDuplicate(paymentId, createdAt);
+        }
+
+        if (stalenessValidator.isStale(createdAt)) {
+            return buildRejectedStale(paymentId, createdAt);
         }
 
         PaymentPayload payload = new PaymentPayload(senderAccountId, receiverAccountId, amount);
@@ -52,7 +59,7 @@ public class PaymentService {
         payment.setEncryptedAesKey(envelope.getEncryptedAesKey());
         payment.setIv(envelope.getIv());
         payment.setCiphertext(envelope.getCiphertext());
-        payment.setCreatedAt(Instant.now());
+        payment.setCreatedAt(createdAt);
         payment.setStatus(PaymentStatus.PENDING);
         paymentRepository.save(payment);
 
@@ -61,13 +68,19 @@ public class PaymentService {
         return paymentRepository.findById(paymentId).orElseThrow();
     }
 
-    // Builds an in-memory (not persisted) representation of a rejected duplicate --
-    // we don't need a full DB round-trip just to tell the caller "already processed"
-    private Payment buildRejectedDuplicate(UUID paymentId) {
+    private Payment buildRejectedStale(UUID paymentId, Instant createdAt) {
+        Payment rejected = new Payment();
+        rejected.setId(paymentId);
+        rejected.setStatus(PaymentStatus.REJECTED_STALE);
+        rejected.setCreatedAt(createdAt);
+        return rejected;
+    }
+
+    private Payment buildRejectedDuplicate(UUID paymentId, Instant createdAt) {
         Payment rejected = new Payment();
         rejected.setId(paymentId);
         rejected.setStatus(PaymentStatus.REJECTED_DUPLICATE);
-        rejected.setCreatedAt(Instant.now());
+        rejected.setCreatedAt(createdAt);
         return rejected;
     }
 

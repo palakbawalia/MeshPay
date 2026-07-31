@@ -6,6 +6,7 @@ import com.meshPay.service.PaymentService;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 @RestController
@@ -22,8 +23,10 @@ public class PaymentController {
     public Payment submitPayment(@RequestParam UUID paymentId,
                                  @RequestParam UUID senderAccountId,
                                  @RequestParam UUID receiverAccountId,
-                                 @RequestParam BigDecimal amount) throws Exception {
-        return paymentService.submitPayment(paymentId, senderAccountId, receiverAccountId, amount);
+                                 @RequestParam BigDecimal amount,
+                                 @RequestParam(required = false) String createdAt) throws Exception {
+        Instant timestamp = (createdAt != null) ? Instant.parse(createdAt) : Instant.now();
+        return paymentService.submitPayment(paymentId, senderAccountId, receiverAccountId, amount, timestamp);
     }
 
     @GetMapping("/{id}/decrypt")
