@@ -21,24 +21,24 @@ public class PaymentService {
     private final HybridCryptoService cryptoService;
     private final ObjectMapper objectMapper;
     private final IdempotencyService idempotencyService;
+    private final SettlementService settlementService;
 
     public PaymentService(PaymentRepository paymentRepository,
                           HybridCryptoService cryptoService,
                           ObjectMapper objectMapper,
-                          IdempotencyService idempotencyService) {
+                          IdempotencyService idempotencyService,
+                          SettlementService settlementService) {
         this.paymentRepository = paymentRepository;
         this.cryptoService = cryptoService;
         this.objectMapper = objectMapper;
         this.idempotencyService = idempotencyService;
+        this.settlementService = settlementService;
     }
 
     // Simulates a bridge device uploading a payment to the backend.
     // paymentId is supplied by the caller (the original sender device) so the
     // SAME id travels with every resubmission -- that's what makes dedup possible.
     public Payment submitPayment(UUID paymentId, UUID senderAccountId, UUID receiverAccountId, BigDecimal amount) throws Exception {
-
-        // atomic claim -- if this id was already processed/claimed in the last 24h,
-        // this is a duplicate delivery and we must NOT process it again
         if (idempotencyService.isDuplicate(paymentId)) {
             return buildRejectedDuplicate(paymentId);
         }
@@ -54,8 +54,11 @@ public class PaymentService {
         payment.setCiphertext(envelope.getCiphertext());
         payment.setCreatedAt(Instant.now());
         payment.setStatus(PaymentStatus.PENDING);
+        paymentRepository.save(payment);
 
-        return paymentRepository.save(payment);
+        settlementService.settle(payment, payload);
+
+        return paymentRepository.findById(paymentId).orElseThrow();
     }
 
     // Builds an in-memory (not persisted) representation of a rejected duplicate --

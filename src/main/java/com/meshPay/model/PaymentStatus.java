@@ -1,4 +1,3 @@
-
 package com.meshPay.model;
 
 public enum PaymentStatus {
@@ -6,5 +5,6 @@ public enum PaymentStatus {
     SETTLED,
     REJECTED_DUPLICATE,
     REJECTED_STALE,
-    REJECTED_TAMPERED
+    REJECTED_TAMPERED,
+    REJECTED_INSUFFICIENT_BALANCE
 }
